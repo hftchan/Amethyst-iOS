@@ -100,6 +100,20 @@ void init_loadCustomJvmFlags(int* argc, const char** argv) {
     }
 }
 
+// Reads JAVA_VERSION from $JAVA_HOME/release; returns major version (8 for "1.8.0_x"), 0 if unknown.
+static int getJavaMajorVersion(NSString *javaHome) {
+    NSString *release = [NSString stringWithContentsOfFile:[javaHome stringByAppendingPathComponent:@"release"]
+        encoding:NSUTF8StringEncoding error:nil];
+    for (NSString *line in [release componentsSeparatedByString:@"\n"]) {
+        if (![line hasPrefix:@"JAVA_VERSION="]) continue;
+        NSString *v = [[line substringFromIndex:13] stringByTrimmingCharactersInSet:
+            [NSCharacterSet characterSetWithCharactersInString:@"\" \r"]];
+        if ([v hasPrefix:@"1."]) v = [v substringFromIndex:2];
+        return v.intValue;
+    }
+    return 0;
+}
+
 int launchJVM(NSString *username, id launchTarget, int width, int height, int minVersion) {
     NSLog(@"[JavaLauncher] Beginning JVM launch");
 
@@ -342,12 +356,29 @@ int launchJVM(NSString *username, id launchTarget, int width, int height, int mi
     }
     margv[++margc] = cacio_classpath.UTF8String;
 
-    // FIXME: the JVM arg is deprecated; and it is currently broken for Java 25
-    if (!getenv("JVM_KEEP_UseCompressedClassPointers") || !getEntitlementValue(@"com.apple.developer.kernel.extended-virtual-addressing")) {
-        // In jailed environment, where extended virtual addressing entitlement isn't
-        // present (for free dev account), allocating compressed space fails.
-        // FIXME: does extended VA allow allocating compressed class space?
+    // Compressed class space handling.
+    // Without the extended-virtual-addressing entitlement (free dev account), reserving
+    // the default 1 GB compressed class space fails, so older code always passed
+    // -XX:-UseCompressedClassPointers. That flag is deprecated in JDK 25 and breaks there.
+    // For Java 25+ keep compressed class pointers but shrink the reservation instead.
+    // Override with env AME_CCP_MODE=off|small|default (custom JVM args still win, they are appended later).
+    int javaMajor = getJavaMajorVersion(javaHome);
+    BOOL hasExtVA = getEntitlementValue(@"com.apple.developer.kernel.extended-virtual-addressing");
+    NSString *ccpMode = getenv("AME_CCP_MODE") ? @(getenv("AME_CCP_MODE")) : nil;
+    if (ccpMode == nil) {
+        if (getenv("JVM_KEEP_UseCompressedClassPointers") && hasExtVA) {
+            ccpMode = @"default";
+        } else if (javaMajor >= 25) {
+            ccpMode = hasExtVA ? @"default" : @"small";
+        } else {
+            ccpMode = @"off";
+        }
+    }
+    NSLog(@"[JavaLauncher] Java %d, extended VA=%d, compressed class pointers mode=%@", javaMajor, hasExtVA, ccpMode);
+    if ([ccpMode isEqualToString:@"off"]) {
         margv[++margc] = "-XX:-UseCompressedClassPointers";
+    } else if ([ccpMode isEqualToString:@"small"]) {
+        margv[++margc] = "-XX:CompressedClassSpaceSize=128m";
     }
 
     if ([launchTarget isKindOfClass:NSDictionary.class]) {
