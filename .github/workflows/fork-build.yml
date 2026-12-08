@@ -1,0 +1,42 @@
+name: Fork build (GitHub-hosted macOS)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ios27-fixes, 'fix/**']
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Java 8 (boot JDK required by Makefile)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '8'
+
+      - name: Install build tools
+        run: brew install cmake ldid make
+
+      - name: Build ipa (sideload entitlements, slimmed + full)
+        run: |
+          export PATH="$(brew --prefix make)/libexec/gnubin:/opt/homebrew/bin:$PATH"
+          export BOOTJDK="$JAVA_HOME/bin"
+          export SLIMMED=1
+          gmake -j$(sysctl -n hw.ncpu) dsym package PLATFORM=2 BOOTJDK="$JAVA_HOME/bin"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amethyst-ios-ipa
+          path: artifacts/*.ipa
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amethyst-dSYM
+          path: artifacts/AngelAuraAmethyst.dSYM
+          if-no-files-found: ignore
