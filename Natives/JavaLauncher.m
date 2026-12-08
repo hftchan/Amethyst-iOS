@@ -1,6 +1,7 @@
 #include <dirent.h>
 #include <dlfcn.h>
 #include <errno.h>
+#include <mach/mach.h>
 #include <libgen.h>
 #include <spawn.h>
 #include <stdio.h>
