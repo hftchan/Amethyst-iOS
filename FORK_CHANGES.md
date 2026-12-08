@@ -10,6 +10,7 @@ Target: iPhone 15 Pro (A17 Pro), iOS 27.2.1, free Apple ID (no extended-virtual-
 | e09aa362 | Runner `macos-26` | Code uses `UIBarButtonItem.sharesBackground` (iOS 26 SDK); Xcode 16.4 cannot build it |
 | (Java 25 fix) | `getJavaMajorVersion()` + compressed class space logic in `JavaLauncher.m` | `-XX:-UseCompressedClassPointers` is deprecated/broken on JDK 25. Java 25+ without ext-VA now uses `-XX:CompressedClassSpaceSize=128m` instead; Java 8-21 keep the old flag |
 | (login crash fix) | `selectAccount:` in `Natives/LauncherMenuViewController.m` only calls `sendActionsForControlEvents:` on a real `UIControl`; otherwise walks the responder chain to `launchMinecraft:` | On iOS 26+ the Play button is a `UIBarButtonItem` whose sender is a `UIPlatformGlassInteractionView`; pressing Play with no account, then logging in, crashed with *unrecognized selector sendActionsForControlEvents:* (seen on device 2026-12-08) |
+| (Java 25 selection fix) | `PLPreferences.m` default `java_homes` now lists `25`; `getSelectedJavaHome()` registers any bundled `java-N-openjdk` missing from saved prefs and no longer falls back to a too-old runtime | Device log 2026-12-08: Minecraft 26.3 asked for Java 25 but launched Java 17 (`UnsupportedClassVersionError` class file 69 vs 61). Java 25 was bundled but never registered in prefs, and the lookup kept the old version when nothing matched |
 
 ## Java 25 flag behaviour
 - Java <= 24, no ext-VA: `-XX:-UseCompressedClassPointers` (unchanged).
@@ -21,4 +22,4 @@ Target: iPhone 15 Pro (A17 Pro), iOS 27.2.1, free Apple ID (no extended-virtual-
 ## Status
 - CI builds green on `macos-26`.
 - Java 25 fix: built, **not yet tested on device**.
-- Next: LWJGL 3.4.1 from upstream PR #293 (needed for Minecraft 26.x), then iOS 27 TXM/JIT detection review.
+- Next: LWJGL 3.4.x (Minecraft 26.3 asks for LWJGL 3.4.3; launcher currently substitutes its bundled 3.3.3; upstream PR #293 has 3.4.1), then iOS 27 TXM/JIT detection review.

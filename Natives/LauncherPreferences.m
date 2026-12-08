@@ -99,10 +99,25 @@ UIEdgeInsets getDefaultSafeArea() {
 #pragma mark Java runtime
 
 NSString* getSelectedJavaHome(NSString* defaultJRETag, int minVersion) {
-    NSDictionary *pref = getPrefObject(@"java.java_homes");
+    NSMutableDictionary *pref = [getPrefObject(@"java.java_homes") mutableCopy];
+    // Saved prefs from older builds may not list runtimes bundled later (e.g. Java 25).
+    // Register any bundled java-N-openjdk that is missing so it can be selected.
+    NSString *bundledDir = [NSBundle.mainBundle.bundlePath stringByAppendingPathComponent:@"java_runtimes"];
+    for (NSString *dir in [NSFileManager.defaultManager contentsOfDirectoryAtPath:bundledDir error:nil]) {
+        if (![dir hasPrefix:@"java-"] || ![dir hasSuffix:@"-openjdk"]) continue;
+        NSString *ver = [dir substringWithRange:NSMakeRange(5, dir.length - 5 - 8)];
+        if (ver.intValue > 0 && pref[ver] == nil) {
+            NSLog(@"[JavaLauncher] Registering bundled runtime Java %@", ver);
+            pref[ver] = @"internal";
+            setPrefObject(@"java.java_homes", pref);
+        }
+    }
     NSDictionary<NSString *, NSString *> *selected = pref[@"0"];
     NSString *selectedVer = selected[defaultJRETag];
     if (minVersion > selectedVer.intValue) {
+        // Previously selectedVer kept the too-old value when nothing matched,
+        // silently launching e.g. Java 17 for a game that needs Java 25.
+        selectedVer = nil;
         NSArray *sortedVersions = [pref.allKeys valueForKeyPath:@"self.integerValue"];
         sortedVersions = [sortedVersions sortedArrayUsingSelector:@selector(compare:)];
         for (NSNumber *version in sortedVersions) {
