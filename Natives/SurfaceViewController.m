@@ -392,6 +392,7 @@ static GameSurfaceView* pojavWindow;
 
 - (void)updateControlHiddenState:(BOOL)hide {
     for (UIView *view in self.ctrlView.subviews) {
+        if (![view isKindOfClass:ControlButton.class]) continue;
         ControlButton *button = (ControlButton *)view;
         if (!button.canBeHidden) continue;
         BOOL hidden = hide || !(
@@ -447,7 +448,9 @@ static GameSurfaceView* pojavWindow;
     [self.ctrlView loadControlFile:controlFile];
 
     ControlButton *menuButton;
-    for (ControlButton *button in self.ctrlView.subviews) {
+    for (UIView *view in self.ctrlView.subviews) {
+        if (![view isKindOfClass:ControlButton.class]) continue;
+        ControlButton *button = (ControlButton *)view;
         BOOL isSwipeable = [button.properties[@"isSwipeable"] boolValue];
 
         button.canBeHidden = YES;
@@ -501,7 +504,11 @@ static GameSurfaceView* pojavWindow;
 
         // Update custom controls button position
         self.ctrlView.frame = getSafeArea(self.view.frame);
-        [self.ctrlView.subviews makeObjectsPerformSelector:@selector(update)];
+        for (UIView *view in self.ctrlView.subviews) {
+            if ([view isKindOfClass:ControlButton.class]) {
+                [(ControlButton *)view update];
+            }
+        }
 
         // Update game resolution
         [self updateSavedResolution];
