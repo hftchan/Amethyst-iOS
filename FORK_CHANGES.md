@@ -25,3 +25,14 @@ Target: iPhone 15 Pro (A17 Pro), iOS 27.2.1, free Apple ID (no extended-virtual-
 - CI builds green on `macos-26`.
 - Java 25 fix + login crash fix + Java 25 selection: verified on device (`a7c5ecc`).
 - LWJGL 3.4.1 (PR #293): merged on `fix/lwjgl-341`, building & testing on device for Minecraft 26.x.
+
+## SDL3 bridge for Minecraft 26.3+ (`JavaApp/src/lwjgl/org/lwjgl/sdl/`)
+Minecraft 26.3 replaced GLFW with SDL3 (`org.lwjgl.sdl.*`); LWJGL ships no iOS SDL natives and Amethyst's whole display/input layer is a GLFW bridge.
+Instead of porting SDL3 to iOS, this is a **pure-Java replacement of the LWJGL SDL binding** (no natives) that translates SDL calls onto the existing GLFW shim:
+- Exactly the 147 members of 37 classes that 26.3 references (extracted from the client jar's constant pool; every descriptor verified present).
+- `SDLBridge`: GLFW callbacks (key/char/mouse/scroll/size/focus/close) -> SDL3 event queue; SDL_PollEvent drains it.
+- `SDLKeymap`: GLFW key -> SDL scancode/keycode (US layout), key names, modifier mapping.
+- `SDLVideo`: one real GLFW window; hidden utility/test windows RenderPearl creates are aliased to it; `SDL_GL_*` map to glfwMakeContextCurrent/SwapBuffers/SwapInterval, `SDL_GL_GetProcAddress` uses LWJGL's GL function provider.
+- Vulkan reports "not available" so Minecraft stays on OpenGL. Message boxes print to the log.
+- Compiled into the LWJGL jars by the existing JavaApp Makefile (no build changes).
+Status: compiles; **untested on device**. Expect follow-up fixes (GL feature probing by RenderPearl, text input/IME, relative mouse).
