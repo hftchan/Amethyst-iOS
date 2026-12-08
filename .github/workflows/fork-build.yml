@@ -16,7 +16,7 @@ jobs:
       - name: Java 8 (boot JDK required by Makefile)
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: '8'
 
       - name: Install build tools
