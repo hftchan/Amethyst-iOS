@@ -256,8 +256,19 @@
         setPrefObject(@"internal.selected_account", BaseAuthenticator.current.authData[@"username"]);
         [self updateAccountInfo];
         if (sender != self.accountButton) {
-            // Called from the play button, so call back to continue
-            [sender sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
+            // Called from the play button, so call back to continue.
+            // On iOS 26+ the Play button is a UIBarButtonItem and the sender is its
+            // glass view (not a UIControl), so sendActionsForControlEvents: crashes.
+            if ([sender isKindOfClass:UIControl.class]) {
+                [sender sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
+            } else {
+                for (UIResponder *r = sender; r != nil; r = r.nextResponder) {
+                    if ([r respondsToSelector:@selector(launchMinecraft:)]) {
+                        [r performSelector:@selector(launchMinecraft:) withObject:sender];
+                        break;
+                    }
+                }
+            }
         }
     };
     vc.modalPresentationStyle = UIModalPresentationPopover;
