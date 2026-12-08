@@ -8,6 +8,7 @@ on:
 jobs:
   build:
     runs-on: macos-26
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,10 +25,12 @@ jobs:
 
       - name: Build ipa (sideload entitlements, slimmed + full)
         run: |
+          echo "[ci] start $(date)"
           export PATH="$(brew --prefix make)/libexec/gnubin:/opt/homebrew/bin:$PATH"
           export BOOTJDK="$JAVA_HOME/bin"
           export SLIMMED=1
-          gmake -j$(sysctl -n hw.ncpu) dsym package PLATFORM=2 BOOTJDK="$JAVA_HOME/bin"
+          gmake -j$(sysctl -n hw.ncpu) dsym package PLATFORM=2 BOOTJDK="$JAVA_HOME/bin" 2>&1 | while IFS= read -r l; do echo "$(date +%T) $l"; done
+          echo "[ci] done $(date)"
 
       - uses: actions/upload-artifact@v4
         with:
